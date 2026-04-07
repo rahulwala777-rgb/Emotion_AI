@@ -1,0 +1,8 @@
+faster-whisper
+deepface
+opencv-python
+librosa
+numpy
+pandas
+requests
+torch
