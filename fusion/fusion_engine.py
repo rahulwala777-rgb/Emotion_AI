@@ -1,26 +1,18 @@
-def fuse_emotions(text_data, audio_data, face_data, wearable_data):
-    stress_score = 0
+def fuse_emotions(text, audio, face, wearable):
 
-    if "stress" in text_data:
-        try:
-            stress_score += float(text_data.split("stress")[1][:4])
-        except:
-            pass
+    text_stress = text.get("sadness", 0) + text.get("anger", 0)
+    face_stress = 1 if face.get("face_emotion") in ["angry", "sad"] else 0
+    audio_stress = audio.get("voice_stress", 0.5)
+    hrv_factor = 1 - (wearable.get("hrv", 30) / 100)
 
-    stress_score += audio_data.get("voice_stress", 0)
-
-    if wearable_data["hrv"] < 30:
-        stress_score += 0.5
-
-    if stress_score > 1:
-        final_emotion = "high_stress"
-    elif stress_score > 0.5:
-        final_emotion = "moderate_stress"
-    else:
-        final_emotion = "calm"
+    stress_score = (
+        0.4 * text_stress +
+        0.3 * audio_stress +
+        0.2 * face_stress +
+        0.1 * hrv_factor
+    )
 
     return {
-        "final_emotion": final_emotion,
-        "stress_score": stress_score,
-        "face_emotion": face_data.get("face_emotion")
+        "stress_score": round(stress_score, 2),
+        "dominant_emotion": max(text, key=text.get) if text else "neutral"
     }

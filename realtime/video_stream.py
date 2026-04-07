@@ -9,6 +9,8 @@ def get_face_emotion():
     if not ret:
         return "unknown"
 
+    frame = cv2.resize(frame, (320, 240))
+
     try:
         result = DeepFace.analyze(frame, actions=['emotion'], enforce_detection=False)
         return result[0]['dominant_emotion']

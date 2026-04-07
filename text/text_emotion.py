@@ -1,26 +1,14 @@
-import requests
-from config import OLLAMA_URL, OLLAMA_MODEL
+from transformers import pipeline
+
+emotion_model = pipeline(
+    "text-classification",
+    model="j-hartmann/emotion-english-distilroberta-base",
+    top_k=None
+)
 
 def analyze_text_emotion(text):
-    prompt = f"""
-    Analyze emotion from text:
-    "{text}"
-    
-    Return JSON:
-    {{
-        "emotion": "...",
-        "stress": 0-1,
-        "mood": "positive/neutral/negative"
-    }}
-    """
+    if not text.strip():
+        return {}
 
-    response = requests.post(
-        OLLAMA_URL,
-        json={
-            "model": OLLAMA_MODEL,
-            "prompt": prompt,
-            "stream": False
-        }
-    )
-
-    return response.json()["response"]
+    result = emotion_model(text)[0]
+    return {r["label"]: r["score"] for r in result}

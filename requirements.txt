@@ -1,8 +1,9 @@
-faster-whisper
-deepface
-opencv-python
-librosa
+streamlit
+sounddevice
 numpy
-pandas
-requests
+scipy
+opencv-python
+deepface
+faster-whisper
+transformers
 torch

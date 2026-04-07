@@ -1,61 +1,88 @@
 import streamlit as st
 import time
 
-from realtime.audio_stream import record_and_transcribe
-from realtime.video_stream import get_face_emotion
+from realtime.audio_thread import start_audio_thread
+from realtime.video_thread import start_video_thread
+from realtime.shared_state import audio_queue, video_queue
+
 from text.text_emotion import analyze_text_emotion
+from audio.audio_emotion import analyze_audio_emotion
 from fusion.fusion_engine import fuse_emotions
-from ollama_interface.llm import generate_suggestions
+from memory.user_profile import UserProfile
+
+from ui.components import show_stress, show_alert, show_emotion_chart
 
 st.set_page_config(page_title="Emotion AI", layout="wide")
+st.title("🧠 Real-Time Emotion AI System")
 
-st.title("🧠 Real-Time Emotion Assessment System")
+# Init session
+if "started" not in st.session_state:
+    start_audio_thread()
+    start_video_thread()
+    st.session_state.started = True
 
-# Session state
 if "history" not in st.session_state:
     st.session_state.history = []
 
-col1, col2 = st.columns(2)
+if "user_profile" not in st.session_state:
+    st.session_state.user_profile = UserProfile()
 
-start = st.button("▶ Start Live Analysis")
-stop = st.button("⏹ Stop")
-
-running = start and not stop
+latest_text = ""
+latest_face = ""
 
 placeholder = st.empty()
 
-while running:
+while True:
     with placeholder.container():
 
-        st.subheader("🎤 Listening...")
-        text = record_and_transcribe(duration=4)
-        st.write("Text:", text)
+        if not audio_queue.empty():
+            latest_text = audio_queue.get()
 
-        st.subheader("🎥 Face Emotion")
-        face_emotion = get_face_emotion()
-        st.write(face_emotion)
+        if not video_queue.empty():
+            latest_face = video_queue.get()
+
+        st.subheader("🎤 Text")
+        st.write(latest_text)
+
+        text_emotion = analyze_text_emotion(latest_text)
+        if not text_emotion:
+            text_emotion = {"neutral": 1.0}
 
         st.subheader("💬 Text Emotion")
-        text_emotion = analyze_text_emotion(text)
         st.write(text_emotion)
 
-        # Fake audio + wearable (for now)
+        # Dummy audio (replace later with real stream)
         audio_emotion = {"voice_stress": 0.5}
-        wearable = {"hrv": 28}
 
-        st.subheader("🔗 Fusion")
-        final_state = fuse_emotions(text_emotion, audio_emotion, {"face_emotion": face_emotion}, wearable)
+        # Face
+        face_data = {"face_emotion": latest_face}
+
+        # Wearable dummy
+        wearable = {"hrv": 30}
+
+        final_state = fuse_emotions(
+            text_emotion,
+            audio_emotion,
+            face_data,
+            wearable
+        )
+
+        # Memory update
+        st.session_state.user_profile.update(final_state)
+        baseline = st.session_state.user_profile.get_baseline()
+
+        if final_state["stress_score"] > baseline["avg_hrv"] * 1.2:
+            final_state["alert"] = "high_stress"
+
+        # UI
+        show_stress(final_state)
+        show_alert(final_state)
+        show_emotion_chart(text_emotion)
+
         st.json(final_state)
 
-        st.subheader("🤖 Suggestions")
-        suggestions = generate_suggestions(final_state)
-        st.write(suggestions)
-
-        # Save history
         st.session_state.history.append(final_state)
 
-        # Chart
-        st.subheader("📊 Stress Trend")
         stress_values = [h["stress_score"] for h in st.session_state.history]
         st.line_chart(stress_values)
 
